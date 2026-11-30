@@ -110,7 +110,7 @@ jobs:
         shell: bash
         run: |
           # Older source tags have no such test: skip.
-          if [ -f app/tests/exe_icon.rs ]; then COMMANDER_EXE=target/${{ matrix.target }}/release/commander.exe cargo test -p commander --test exe_icon; fi
+          if [ -f app/tests/exe_icon.rs ]; then COMMANDER_EXE="$PWD/target/${{ matrix.target }}/release/commander.exe" cargo test -p commander --test exe_icon; fi
       - name: package (binary + installer)
         shell: bash
         run: |
