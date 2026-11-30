@@ -105,6 +105,12 @@ jobs:
       - if: ${{ !matrix.nogate }}
         run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
       - run: cargo build --release --target ${{ matrix.target }}
+      - if: runner.os == 'Windows' && !matrix.nogate
+        name: release exe carries the icon (host-run test reads the cross-built exe)
+        shell: bash
+        run: |
+          # Older source tags have no such test: skip.
+          if [ -f app/tests/exe_icon.rs ]; then COMMANDER_EXE=target/${{ matrix.target }}/release/commander.exe cargo test -p commander --test exe_icon; fi
       - name: package (binary + installer)
         shell: bash
         run: |
@@ -116,10 +122,30 @@ jobs:
           # Plugins: never here (installers are app only); they are released by tantanu1/commander-plugins.
           case "$RUNNER_OS" in
           Windows)
-            cp $b.exe dist/commander-$t.exe
+            cp $b.exe dist/commander-$v-$t-portable.exe # portable: no install, runs from anywhere
+            [[ $t == aarch64* ]] && a=arm64 || a=x64
+            if [ -f packaging/windows/commander.nsi ]; then # setup.exe (main installer; the in-app updater runs it with /S)
+              m="/c/Program Files (x86)/NSIS/makensis.exe"
+              [ -x "$m" ] || choco install nsis --version=3.13.0 -y --no-progress # script needs >= 3.08 (checked by makensis)
+              s=dist/commander-$v-$t-setup.exe
+              "$m" -V3 -DVERSION=$v -DARCH=$a "-DEXE=$(cygpath -w "$PWD/$b.exe")" "-DOUTFILE=$(cygpath -w "$PWD/$s")" packaging/windows/commander.nsi
+              if [ $a = x64 ]; then # silent install / upgrade / uninstall smoke (the updater's contract)
+                d=$(cygpath -u "$LOCALAPPDATA")/Programs/Commander
+                k='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Commander'
+                MSYS_NO_PATHCONV=1 ./$s /S
+                test -f "$d/commander.exe" && test -f "$d/uninstall.exe"
+                MSYS_NO_PATHCONV=1 reg query "$k" /v DisplayVersion | grep -F "$v"
+                MSYS_NO_PATHCONV=1 ./$s /S # upgrade in place
+                # _?= runs the uninstaller in place and synchronously (normally it copies itself to
+                # %TEMP% and returns at once); in place it cannot delete itself, so the dir stays.
+                MSYS_NO_PATHCONV=1 "$d/uninstall.exe" /S "_?=$(cygpath -w "$d")"
+                test ! -f "$d/commander.exe"
+                if MSYS_NO_PATHCONV=1 reg query "$k" >/dev/null 2>&1; then echo "::error::uninstall left $k"; exit 1; fi
+                rm -rf "$d"
+              fi
+            else skip packaging/windows/commander.nsi -setup.exe; fi
             if [ ! -f packaging/windows/commander.wxs ]; then skip packaging/windows/commander.wxs .msi; exit 0; fi
             dotnet tool install --global wix --version 5.0.2
-            [[ $t == aarch64* ]] && a=arm64 || a=x64
             ~/.dotnet/tools/wix build packaging/windows/commander.wxs -arch $a -d Version=$v -d Exe=$b.exe -o dist/commander-$v-$t.msi
             rm -f dist/*.wixpdb ;;
           Linux)
@@ -171,7 +197,7 @@ jobs:
           name: Commander ${{ needs.resolve.outputs.tag }}
           files: dist/*
           body: |
-            Commander ${{ needs.resolve.outputs.tag }}: Windows (.exe, .msi), Linux (binary, .deb, .rpm, .AppImage), macOS (binary, .dmg).
+            Commander ${{ needs.resolve.outputs.tag }}: Windows (setup.exe = recommended installer, no admin needed; .msi for managed/enterprise deployment; commander-<v>-<target>-portable.exe = portable, no install), Linux (binary, .deb, .rpm, .AppImage), macOS (binary, .dmg).
             The installers contain the app only. Plugins (S3, FTP/FTPS, SFTP, SMB, 7-Zip, VMware VMs) are open source and released separately: https://github.com/tantanu1/commander-plugins/releases (one zip per plugin, <id>-<plugin version>-<target>.zip, or commander-plugins-<version>-<target>.zip with all of them). Drag a zip onto a Commander panel and confirm the install (no restart needed), or use Configuration > Options > Plugins > Install from file / Browse registry, or unzip it into your user plugin folder (%APPDATA%\commander\plugins on Windows, ~/.config/commander/plugins on Linux/macOS) and restart. Guide: https://github.com/tantanu1/commander-plugins/blob/main/docs/INSTALL-PLUGINS.md. Use the plugin release with the same tag as the app (or older): plugins need a Commander at least as new as the one they were built with.
 
             How to use plugins:

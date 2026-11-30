@@ -49,7 +49,7 @@ wrong you get a `crash.log`, not a dead window.
 <td valign="top">
 
 ### 🐧 Windows, Linux and macOS
-Real native builds for all three (x64 and ARM64 on Windows and macOS), with `.msi`, `.deb`, `.rpm`,
+Real native builds for all three (x64 and ARM64 on Windows and macOS), with `setup.exe`, `.msi`, `.deb`, `.rpm`,
 `.AppImage` and `.dmg` installers. Use the same file manager on every machine you own.
 
 </td>
@@ -116,11 +116,11 @@ run it, press F5. That's the whole tutorial.
 ## Download
 
 Get it from the [Releases page](https://github.com/tantanu1/public-commander/releases/latest).
-The latest release is **v0.0.13**.
+The latest release is **v0.0.41**.
 
 | System | Installer | Plain binary |
 |---|---|---|
-| Windows x64 / ARM64 | `.msi` | `.exe` |
+| Windows x64 / ARM64 | `*-setup.exe` (recommended, no admin rights), `.msi` (managed deployment) | `*-portable.exe` (portable, no install) |
 | Linux x64 | `.deb`, `.rpm`, `.AppImage` | `commander-x86_64-unknown-linux-gnu` |
 | macOS Apple Silicon / Intel | `.dmg` | `commander-*-apple-darwin` |
 
