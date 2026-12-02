@@ -83,8 +83,9 @@ jobs:
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
           - { os: windows-latest, target: aarch64-pc-windows-msvc, nogate: true }
           - { os: ubuntu-22.04,   target: x86_64-unknown-linux-gnu } # oldest glibc we support
-          - { os: macos-latest,   target: aarch64-apple-darwin }
-          - { os: macos-latest,   target: x86_64-apple-darwin, nogate: true }
+          # One macOS job builds both Mac targets: hosted macOS runners are scarce, and a second
+          # macOS job was repeatedly cancelled ("not acquired by Runner"), blocking the release.
+          - { os: macos-latest,   target: aarch64-apple-darwin, extra: x86_64-apple-darwin }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -94,7 +95,7 @@ jobs:
           token: ${{ secrets.SOURCE_TOKEN }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with: { targets: "${{ matrix.target }}", components: "clippy, rustfmt" }
+        with: { targets: "${{ matrix.extra && format('{0},{1}', matrix.target, matrix.extra) || matrix.target }}", components: "clippy, rustfmt" }
       # No rust-cache on purpose: Actions caches of this public repo can be restored by
       # workflows from fork PRs, and they would hold build output of the private source.
       - if: runner.os == 'Linux'
@@ -105,6 +106,8 @@ jobs:
       - if: ${{ !matrix.nogate }}
         run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
       - run: cargo build --release --target ${{ matrix.target }}
+      - if: matrix.extra
+        run: cargo build --release --target ${{ matrix.extra }}
       - if: runner.os == 'Windows' && !matrix.nogate
         name: release exe carries the icon (host-run test reads the cross-built exe)
         shell: bash
@@ -162,18 +165,20 @@ jobs:
             APPIMAGE_EXTRACT_AND_RUN=1 ./linuxdeploy --appdir AppDir -e $b -d packaging/linux/commander.desktop -i commander.svg --output appimage
             mv Commander*.AppImage dist/commander-$v-$t.AppImage ;;
           macOS)
-            cp $b dist/commander-$t
-            if [ ! -f packaging/macos/Info.plist ]; then skip packaging/macos .dmg; exit 0; fi
-            c=dmg/Commander.app/Contents; mkdir -p $c/MacOS $c/Resources
-            cp $b $c/MacOS/; cp packaging/macos/commander.icns $c/Resources/
-            for f in LICENSE.txt THIRD-PARTY-NOTICES.txt; do if [ -f $f ]; then cp $f $c/Resources/; fi; done
-            sed "s/@VERSION@/$v/" packaging/macos/Info.plist > $c/Info.plist
-            codesign --force --deep -s - dmg/Commander.app # ad-hoc only: not notarized
-            codesign --verify --deep --strict dmg/Commander.app; find dmg/Commander.app
-            ln -s /Applications dmg/Applications
-            for i in 1 2 3; do # hdiutil is flaky on hosted runners
-              hdiutil create -volname Commander -srcfolder dmg -ov -format UDZO dist/commander-$v-$t.dmg && break
-              [ $i = 3 ] && exit 1; sleep 10
+            for t in ${{ matrix.target }} ${{ matrix.extra }}; do b=target/$t/release/commander
+              cp $b dist/commander-$t
+              if [ ! -f packaging/macos/Info.plist ]; then skip packaging/macos .dmg; exit 0; fi
+              c=dmg-$t/Commander.app/Contents; mkdir -p $c/MacOS $c/Resources
+              cp $b $c/MacOS/; cp packaging/macos/commander.icns $c/Resources/
+              for f in LICENSE.txt THIRD-PARTY-NOTICES.txt; do if [ -f $f ]; then cp $f $c/Resources/; fi; done
+              sed "s/@VERSION@/$v/" packaging/macos/Info.plist > $c/Info.plist
+              codesign --force --deep -s - dmg-$t/Commander.app # ad-hoc only: not notarized
+              codesign --verify --deep --strict dmg-$t/Commander.app; find dmg-$t/Commander.app
+              ln -s /Applications dmg-$t/Applications
+              for i in 1 2 3; do # hdiutil is flaky on hosted runners
+                hdiutil create -volname Commander -srcfolder dmg-$t -ov -format UDZO dist/commander-$v-$t.dmg && break
+                [ $i = 3 ] && exit 1; sleep 10
+              done
             done ;;
           esac
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
