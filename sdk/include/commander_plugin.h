@@ -1,4 +1,5 @@
-/* Commander plugin C ABI, version 1. Guide: docs/PLUGIN-DEV.md.
+/* Commander plugin C ABI, version 1. See docs/PLUGINS.md.
+ * Mirrored in Rust by plugins/abi (crate commander_plugin_abi, layout asserted at compile time).
  *
  * Rules:
  * - Export one symbol: cmdr_plugin_entry. Return NULL to refuse the host ABI.
@@ -56,6 +57,12 @@ extern "C" {
                               * detached, when the user presses "Log in"; only allow-listed
                               * programs, currently "aws") and "install=<hint>"
                               * (shown when argv[0] is not on PATH). Never a secret. */
+#define CMDR_NEED_PASSPHRASE 12 /* a key file needs its passphrase (hosts before it: INTERNAL).
+                                 * last_error: line 1 = message, then "key=<key file path>" and
+                                 * "wrong=1" when the last passphrase was refused; "password=1":
+                                 * an account password for "key=user@host" instead. The host asks
+                                 * the user and reopens with open(mount + "\n" + passphrase).
+                                 * Never the passphrase itself. */
 
 /* cmdr_entry.kind */
 #define CMDR_FILE 0u
@@ -108,7 +115,18 @@ typedef struct cmdr_host {
     uint32_t abi;
     void* ctx;
     void (*log)(void* ctx, int32_t level, cmdr_str msg);
+    /* Commander 0.0.37+: CMDR_HOST_* bits. Older hosts end at `log`: read `flags` only if
+     * size >= offsetof(cmdr_host, flags) + sizeof(uint64_t), else treat it as 0. */
+    uint64_t flags;
 } cmdr_host;
+
+/* Settings: no ABI call. plugin.toml `[settings]` (docs/PLUGINS.md "Plugin settings", host
+ * 0.0.39+) makes Options > Plugins edit the plugin's own TOML file next to config.toml; read
+ * it yourself, ideally when a job starts, so edits apply without a restart. */
+
+/* Host honours plugin.toml `[vfs] remove_is_action`. A plugin whose remove_file is an action
+ * (kill, uninstall, delete a tree) must return NULL from cmdr_plugin_entry without it. */
+#define CMDR_HOST_REMOVE_IS_ACTION 1u
 
 typedef struct cmdr_vfs {
     uint32_t size;
@@ -137,11 +155,34 @@ typedef struct cmdr_vfs {
     int32_t (*write_finish)(void* wr);
     void (*write_abort)(void* wr);
     int32_t (*mkdir)(void* fs, cmdr_str path, const cmdr_job* job); /* CMDR_EXISTS if present */
+    /* If remove_file is an action, not a delete (kill a process, run an uninstaller), say so in
+     * plugin.toml `[vfs] remove_is_action = true` (host v0.0.37+; older hosts ignore it): the
+     * host then never moves files out of the plugin and refuses F8 on a folder. */
     int32_t (*remove_file)(void* fs, cmdr_str path, const cmdr_job* job);
     int32_t (*remove_dir)(void* fs, cmdr_str path, const cmdr_job* job); /* empty dirs only */
     /* Rename/move within this fs (file or dir). CMDR_EXISTS if `to` exists: never replaces. */
     int32_t (*rename)(void* fs, cmdr_str from, cmdr_str to, const cmdr_job* job);
     /* append-only below this line */
+    /* Optional (Commander >= 0.0.10; older hosts never call it, older plugins leave it out of
+     * `size` = NULL). Public text form of `path` in this mount, used when the host copies a path
+     * out as text (copy names / path to the clipboard), e.g. s3 maps mount "s3://<profile>" +
+     * "bucket/key" to "s3://bucket/key". Pure: no I/O, no blocking. Called on ANY thread (also
+     * the UI thread) and WITHOUT the "serial" lock, so it must be thread-safe. CMDR_OK: *out =
+     * UTF-8 text (no control chars) valid until the next call on this thread. Any other status
+     * (or NULL): the host copies its own path. */
+    int32_t (*public_url)(void* fs, cmdr_str path, cmdr_str* out);
+    /* Optional (Commander >= 0.0.48; NULL / CMDR_UNSUPPORTED = the host walks the dir with
+     * list_begin itself). Files and bytes under dir `path` ("" = root), recursive, links not
+     * followed: for stores that can sum a subtree in one go (s3: one ListObjectsV2 without a
+     * delimiter). Worker thread, serial lock as usual; poll job->cancel (CMDR_CANCELLED) and
+     * call job->progress(done bytes, 0) now and then if you like. */
+    int32_t (*dir_size)(void* fs, cmdr_str path, const cmdr_job* job, uint64_t* files,
+                        uint64_t* bytes);
+    /* Optional (Commander >= 0.0.48; NULL / CMDR_UNSUPPORTED = the host shows its own name,
+     * size and date). Properties dialog (Alt+Enter, right click > Properties) of `path`: *out =
+     * UTF-8 lines "name\tvalue\n" in display order (no other control chars; the host drops bad
+     * lines), valid until the next call on this thread. Worker thread, may do I/O. */
+    int32_t (*properties)(void* fs, cmdr_str path, const cmdr_job* job, cmdr_str* out);
 } cmdr_vfs;
 
 typedef struct cmdr_plugin {
