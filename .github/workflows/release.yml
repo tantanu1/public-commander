@@ -29,6 +29,7 @@ jobs:
       tag: ${{ steps.pick.outputs.tag }}
       ref: ${{ steps.pick.outputs.ref }}
       publish: ${{ steps.pick.outputs.publish }}
+      notes: ${{ steps.pick.outputs.notes }}
     steps:
       - id: pick
         env:
@@ -70,7 +71,17 @@ jobs:
             else echo "Building new tag $tag"; fi
             ref=refs/tags/$tag
           fi
-          { echo "tag=$tag"; echo "ref=${ref:-}"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
+          # Release notes = the tag's "## vX.Y.Z" section of the source CHANGELOG.md; no section, no release.
+          notes=""
+          if [ "$publish" = true ] && [ -n "$tag" ]; then
+            notes=$(GH_TOKEN=$SOURCE_TOKEN gh api -H "Accept: application/vnd.github.raw" \
+              "repos/$SOURCE_REPO/contents/CHANGELOG.md?ref=$tag" | awk -v h="## $tag" '$0==h{f=1;next} /^## /{f=0} f') || notes=""
+            if [ -z "$(tr -d '[:space:]' <<<"$notes")" ]; then
+              echo "::error::CHANGELOG.md of $SOURCE_REPO at $tag has no '## $tag' section"; exit 1
+            fi
+          fi
+          { echo "tag=$tag"; echo "ref=${ref:-}"; echo "publish=$publish"
+            echo "notes<<EOF_NOTES_$GITHUB_RUN_ID"; echo "$notes"; echo "EOF_NOTES_$GITHUB_RUN_ID"; } >> "$GITHUB_OUTPUT"
 
   build:
     needs: resolve
@@ -202,6 +213,10 @@ jobs:
           name: Commander ${{ needs.resolve.outputs.tag }}
           files: dist/*
           body: |
+            ## What's new in ${{ needs.resolve.outputs.tag }}
+            ${{ needs.resolve.outputs.notes }}
+
+            ## Downloads
             Commander ${{ needs.resolve.outputs.tag }}: Windows (setup.exe = recommended installer, no admin needed; .msi for managed/enterprise deployment; commander-<v>-<target>-portable.exe = portable, no install), Linux (binary, .deb, .rpm, .AppImage), macOS (binary, .dmg).
             The installers contain the app only. Plugins (S3, FTP/FTPS, SFTP, SMB, 7-Zip, VMware VMs) are open source and released separately: https://github.com/tantanu1/commander-plugins/releases (one zip per plugin, <id>-<plugin version>-<target>.zip, or commander-plugins-<version>-<target>.zip with all of them). Drag a zip onto a Commander panel and confirm the install (no restart needed), or use Configuration > Options > Plugins > Install from file / Browse registry, or unzip it into your user plugin folder (%APPDATA%\commander\plugins on Windows, ~/.config/commander/plugins on Linux/macOS) and restart. Guide: https://github.com/tantanu1/commander-plugins/blob/main/docs/INSTALL-PLUGINS.md. Use the plugin release with the same tag as the app (or older): plugins need a Commander at least as new as the one they were built with.
 
