@@ -1,15 +1,15 @@
 <p align="center"><img src="docs/hero.svg" width="100%" alt="Commander: the classic two-panel file manager, rebuilt for today"></p>
 
 <p align="center">
-<a href="https://github.com/tantanu1/public-commander/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/tantanu1/public-commander?style=for-the-badge&color=2563C8"></a>
-<a href="https://github.com/tantanu1/public-commander/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/tantanu1/public-commander/total?style=for-the-badge&color=F2B650"></a>
+<a href="https://github.com/tantanu1/top-commander/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/tantanu1/top-commander?style=for-the-badge&color=2563C8"></a>
+<a href="https://github.com/tantanu1/top-commander/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/tantanu1/top-commander/total?style=for-the-badge&color=F2B650"></a>
 <img alt="Windows | Linux | macOS" src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-native-57AB5A?style=for-the-badge">
 <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-CE422B?style=for-the-badge&logo=rust">
 <img alt="Plugins and SDK: MIT" src="https://img.shields.io/badge/plugins%20%2B%20SDK-MIT-8FA6D6?style=for-the-badge">
 </p>
 
 <h3 align="center">
-<a href="https://github.com/tantanu1/public-commander/releases/latest">⬇ Download</a>
+<a href="https://github.com/tantanu1/top-commander/releases/latest">⬇ Download</a>
 &nbsp;·&nbsp; <a href="#why-commander">Why switch</a>
 &nbsp;·&nbsp; <a href="#features">Features</a>
 &nbsp;·&nbsp; <a href="#plugins">Plugins</a>
@@ -101,12 +101,12 @@ click, or **drag a plugin zip onto a panel**. No restart. All official plugins a
 > out of the box, `.BAR` button bars import directly, and every hotkey can be rebound
 > (Ctrl+Shift+K).
 
-**Try it in 30 seconds:** grab the [latest release](https://github.com/tantanu1/public-commander/releases/latest),
+**Try it in 30 seconds:** grab the [latest release](https://github.com/tantanu1/top-commander/releases/latest),
 run it, press F5. That's the whole tutorial.
 
 ## Download
 
-Everything is on the [latest release page](https://github.com/tantanu1/public-commander/releases/latest).
+Everything is on the [latest release page](https://github.com/tantanu1/top-commander/releases/latest).
 
 | System | Recommended | Also available |
 |---|---|---|
@@ -364,7 +364,7 @@ under [Releases](../../releases). Plugins are built and released by
 **One-time setup, the `SOURCE_TOKEN` secret** (maintainer only): create a fine-grained token
 (GitHub > Settings > Developer settings > Fine-grained tokens) with access to only the source
 repository, **Contents: Read-only** and an expiry, then run
-`gh secret set SOURCE_TOKEN -R tantanu1/public-commander`. Repository secrets are write-only,
+`gh secret set SOURCE_TOKEN -R tantanu1/top-commander`. Repository secrets are write-only,
 masked in logs and not passed to workflows from forks. When the token expires, runs fail with a
 clear error: repeat these steps.
 
@@ -379,4 +379,4 @@ and this repository's build scripts are MIT. Third-party notices ship with every
 ---
 
 <p align="center"><b>Like it? ⭐ Star the repo</b> so other power users can find it.<br>
-Found a bug or missing a feature? <a href="https://github.com/tantanu1/public-commander/issues">Open an issue</a>.</p>
+Found a bug or missing a feature? <a href="https://github.com/tantanu1/top-commander/issues">Open an issue</a>.</p>
